@@ -21,7 +21,10 @@ import os
 from image_popout import ImagePopOut
 from media import MediaCache, VideoPlayer, media_kind
 from settings import SettingsManager
-from services import SERVICES, DEFAULT_SERVICE, CUSTOM_SERVICE, CLIENT_NAME, get_service
+from services import (
+    SERVICES, DEFAULT_SERVICE, CUSTOM_SERVICE, CUSTOM_WEBSOCKET_SERVICE,
+    CLIENT_NAME, get_service,
+)
 from theme import THEMES, build_stylesheet
 import datetime
 
@@ -430,25 +433,19 @@ class WalltakerApp(QtWidgets.QMainWindow):
         self.service_combo = NoScrollComboBox()
         for service in SERVICES.values():
             self.service_combo.addItem(service.label, service.key)
-        self.service_combo.addItem("Custom…", CUSTOM_SERVICE)
+        self.service_combo.addItem("Custom API…", CUSTOM_SERVICE)
+        self.service_combo.addItem("Custom WebSocket…", CUSTOM_WEBSOCKET_SERVICE)
         self.service_combo.currentIndexChanged.connect(self.on_service_changed)
 
         self.custom_host = QtWidgets.QLineEdit()
         self.custom_host.setPlaceholderText("e.g. walltaker.example.com")
         self.custom_host.editingFinished.connect(self.save_settings)
-        self.custom_mode_combo = NoScrollComboBox()
-        self.custom_mode_combo.addItem("Live (WebSocket)", True)
-        self.custom_mode_combo.addItem("Polling (HTTP)", False)
-        self.custom_mode_combo.currentIndexChanged.connect(self.update_polling_visibility)
-        self.custom_mode_combo.currentIndexChanged.connect(self.save_settings)
         self.custom_widgets = QWidget()
         custom_layout = QVBoxLayout(self.custom_widgets)
         custom_layout.setContentsMargins(0, 0, 0, 0)
         custom_layout.setSpacing(8)
         custom_layout.addWidget(self.field_label("Custom host (HTTPS/WSS)"))
         custom_layout.addWidget(self.custom_host)
-        custom_layout.addWidget(self.field_label("Protocol"))
-        custom_layout.addWidget(self.custom_mode_combo)
 
         self.link_id = QtWidgets.QLineEdit()
         self.link_id.setPlaceholderText("e.g. 1234")
@@ -551,7 +548,7 @@ class WalltakerApp(QtWidgets.QMainWindow):
         self.addToolBar(toolbar)
 
         self.start_action = QAction("▶  Start", self)
-        self.start_action.setToolTip("Begin polling the link")
+        self.start_action.setToolTip("Connect to the link")
         self.start_action.triggered.connect(self.start_polling)
         toolbar.addAction(self.start_action)
 
@@ -938,20 +935,21 @@ class WalltakerApp(QtWidgets.QMainWindow):
         return get_service(
             self.service_combo.currentData(),
             self.custom_host.text(),
-            bool(self.custom_mode_combo.currentData()),
         )
 
     def on_service_changed(self, *_):
-        self.custom_widgets.setVisible(self.service_combo.currentData() == CUSTOM_SERVICE)
+        self.custom_widgets.setVisible(
+            self.service_combo.currentData() in (CUSTOM_SERVICE, CUSTOM_WEBSOCKET_SERVICE)
+        )
         self.update_polling_visibility()
         self.save_settings()
 
     def update_polling_visibility(self, *_):
         key = self.service_combo.currentData()
-        if key == CUSTOM_SERVICE:
-            realtime = bool(self.custom_mode_combo.currentData())
-        else:
-            realtime = get_service(key).realtime
+        realtime = (
+            key == CUSTOM_WEBSOCKET_SERVICE
+            or (key != CUSTOM_SERVICE and get_service(key).realtime)
+        )
         self.polling_delay_widget.setVisible(not realtime)
 
     def fetch_media(self, url, backup_url=None):
@@ -1085,7 +1083,7 @@ class WalltakerApp(QtWidgets.QMainWindow):
             self.fade_out_slider.value(),
             self.service_combo.currentData(),
             self.custom_host.text().strip(),
-            bool(self.custom_mode_combo.currentData()),
+            self.service_combo.currentData() == CUSTOM_WEBSOCKET_SERVICE,
             self.media_enabled_button.isChecked(),
             self.media_autoplay_button.isChecked(),
             self.media_mute_button.isChecked(),
@@ -1095,7 +1093,6 @@ class WalltakerApp(QtWidgets.QMainWindow):
     def fetch_user_info(self, username):
         api_key = self.api_key.text()
         if not api_key:
-            self.show_toast("An API key is required!", success=False)
             return
 
         url = f"{self.current_service().base_url}/api/users/{username}.json?api_key={api_key}"
@@ -1137,12 +1134,13 @@ class WalltakerApp(QtWidgets.QMainWindow):
             add(f"<a href='{self.image_link}' style='{style}'>Image link</a>", link=True)
 
     def start_polling(self):
-        if not self.link_id.text() or not self.api_key.text():
-            self.show_toast("Please enter both Link ID and API key!", success=False)
+        if not self.link_id.text():
+            self.show_toast("Please enter a Link ID!", success=False)
             return
 
         service = self.current_service()
-        if self.service_combo.currentData() == CUSTOM_SERVICE and service.key != CUSTOM_SERVICE:
+        if (self.service_combo.currentData() in (CUSTOM_SERVICE, CUSTOM_WEBSOCKET_SERVICE)
+                and service.key not in (CUSTOM_SERVICE, CUSTOM_WEBSOCKET_SERVICE)):
             self.show_toast("Enter a host for the custom service!", success=False)
             return
         if service.realtime and websocket is None:
@@ -1210,15 +1208,17 @@ class WalltakerApp(QtWidgets.QMainWindow):
             ws.send(json.dumps(frame))
 
         def on_open(ws):
-            send_command(ws, "subscribe")
             self.status_signal.emit(f"Connected, waiting for link {link_id}")
 
         def on_message(ws, raw):
             try:
                 envelope = json.loads(raw)
                 kind = envelope.get("type")
+                if kind == "welcome":
+                    send_command(ws, "subscribe")
+                    return
                 if kind == "reject_subscription":
-                    self.show_toast("Lycraon rejected the subscription.", success=False)
+                    self.show_toast("Walltaker rejected the subscription.", success=False)
                     return
                 if kind == "disconnect":
                     ws.close()
@@ -1240,6 +1240,7 @@ class WalltakerApp(QtWidgets.QMainWindow):
             self.ws = websocket.WebSocketApp(
                 service.cable_url,
                 header=[f"User-Agent: {CLIENT_NAME}"],
+                subprotocols=["actioncable-v1-json"],
                 on_open=on_open,
                 on_message=on_message,
                 on_error=on_error,
@@ -1369,15 +1370,17 @@ class WalltakerApp(QtWidgets.QMainWindow):
 
     def load_settings(self):
         settings = self.settings_manager.load_settings()
-        service_index = self.service_combo.findData(settings["service"])
+        saved_service = settings["service"]
+        if saved_service == CUSTOM_SERVICE and settings["custom_realtime"]:
+            saved_service = CUSTOM_WEBSOCKET_SERVICE
+        service_index = self.service_combo.findData(saved_service)
         self.service_combo.blockSignals(True)
         self.service_combo.setCurrentIndex(service_index if service_index >= 0 else self.service_combo.findData(DEFAULT_SERVICE))
         self.service_combo.blockSignals(False)
         self.custom_host.setText(settings["custom_host"])
-        self.custom_mode_combo.blockSignals(True)
-        self.custom_mode_combo.setCurrentIndex(self.custom_mode_combo.findData(bool(settings["custom_realtime"])))
-        self.custom_mode_combo.blockSignals(False)
-        self.custom_widgets.setVisible(self.service_combo.currentData() == CUSTOM_SERVICE)
+        self.custom_widgets.setVisible(
+            self.service_combo.currentData() in (CUSTOM_SERVICE, CUSTOM_WEBSOCKET_SERVICE)
+        )
         self.update_polling_visibility()
         self.link_id.setText(settings["link_id"])
         self.api_key.setText(settings["api_key"])

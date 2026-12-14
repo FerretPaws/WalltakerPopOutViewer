@@ -4,7 +4,7 @@ class SettingsManager:
     def __init__(self):
         self.settings_file = "walltaker_settings"
 
-    def save_settings(self, link_id, api_key, polling_delay, popout_size, notif_vol, auto_download,     fade_out, fade_out_number, service="lycraon", custom_host="", custom_realtime=True, media_enabled=False, media_autoplay=True, media_mute=False, media_volume=50):
+    def save_settings(self, link_id, api_key, polling_delay, popout_size, notif_vol, auto_download,     fade_out, fade_out_number, service="walltaker", custom_host="", custom_realtime=True, media_enabled=False, media_autoplay=True, media_mute=False, media_volume=50):
         with shelve.open(self.settings_file) as settings:
             settings["service"] = service
             settings["custom_host"] = custom_host
@@ -25,7 +25,7 @@ class SettingsManager:
     def load_settings(self):
         with shelve.open(self.settings_file) as settings:
             return {
-                "service": settings.get("service", "lycraon"),
+                "service": settings.get("service", "walltaker"),
                 "custom_host": settings.get("custom_host", ""),
                 "custom_realtime": settings.get("custom_realtime", True),
                 "media_enabled": settings.get("media_enabled", False),

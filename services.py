@@ -20,10 +20,11 @@ class Service:
 
 
 SERVICES = {
-    "lycraon": Service("lycraon", "Walltaker Lycraon (walltaker.lycraon.online)", "walltaker.lycraon.online", realtime=True),
+    "walltaker": Service("walltaker", "Walltaker (www.walltaker.com)", "www.walltaker.com", realtime=True),
 }
-DEFAULT_SERVICE = "lycraon"
+DEFAULT_SERVICE = "walltaker"
 CUSTOM_SERVICE = "custom"
+CUSTOM_WEBSOCKET_SERVICE = "custom_websocket"
 
 
 def normalize_host(text):
@@ -33,9 +34,10 @@ def normalize_host(text):
     return text.split("/", 1)[0].strip()
 
 
-def get_service(key, custom_host="", custom_realtime=True):
-    if key == CUSTOM_SERVICE:
+def get_service(key, custom_host=""):
+    if key in (CUSTOM_SERVICE, CUSTOM_WEBSOCKET_SERVICE):
         host = normalize_host(custom_host)
         if host:
-            return Service(CUSTOM_SERVICE, f"Custom ({host})", host, realtime=custom_realtime)
+            realtime = key == CUSTOM_WEBSOCKET_SERVICE
+            return Service(key, f"Custom ({host})", host, realtime=realtime)
     return SERVICES.get(key, SERVICES[DEFAULT_SERVICE])

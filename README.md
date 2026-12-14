@@ -20,8 +20,8 @@ A Walltaker desktop client that keeps your images/videos in view, it can pop the
 - It stays visible when the main window is minimized to the system tray.
 
 **Live updates**
-- Connects to the new fork, Walltaker Lycraon, so new images show up instantly with no polling. It reconnects on its own if the connection drops.
-- Prefer a different server? Pick *Custom…*, enter any host, and choose live or polling mode.
+- Connects to Walltaker over WebSocket, so new images show up instantly without polling. It reconnects on its own if the connection drops.
+- Prefer a different server? Pick *Custom API…* for HTTP polling or *Custom WebSocket…* for live updates, then enter its host.
 - You get a notification sound when something new arrives, with its own volume slider.
 - Shows who set your wallpaper: their name, whether they're online, whether they're your friend, and how many links they've set. It also has clickable links to their profile and to the original image.
 
