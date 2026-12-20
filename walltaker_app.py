@@ -1,5 +1,6 @@
 import requests
 import json
+import certifi
 from urllib.parse import urlparse
 from PIL import Image
 from io import BytesIO
@@ -1245,7 +1246,11 @@ class WalltakerApp(QtWidgets.QMainWindow):
                 on_message=on_message,
                 on_error=on_error,
             )
-            self.ws.run_forever(ping_interval=30, ping_timeout=10)
+            self.ws.run_forever(
+                ping_interval=30,
+                ping_timeout=10,
+                sslopt={"ca_certs": certifi.where()},
+            )
 
             self.status_signal.emit("Disconnected, reconnecting…")
             for _ in range(50):
