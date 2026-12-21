@@ -5,6 +5,13 @@ A Walltaker desktop client that keeps your images/videos in view, it can pop the
 
 ## What it does
 
+**Profiles (multiple links at once)**
+- Each profile is its own link: its own service, Link ID, API key, pop-out window (size, fade, position) and reply/setter info. Profiles show as tabs above the viewport; use **+** or the *New Profile* button in the Profile section to add one (it reuses the current service and API key) and drag tabs to reorder them.
+- Every profile you Start keeps running in the background while you look at another tab. A ● on the tab means it's connected, and its pop-out keeps updating and playing GIFs/videos the whole time.
+- Press **Stop** in the toolbar to disconnect a profile so you can edit it. Rename or delete profiles from the *Profile* section.
+- Notification volume, auto-download, GIF/video options and the theme are shared by all profiles. Pop-out windows remember where you dragged them.
+- Existing settings are imported as a profile called *Default*.
+
 **GIFs & videos (new in 2.0)**
 - Plays GIFs, MP4, WebM, MOV and M4V. It's off by default, so turn on *Enable GIFs & videos* under Behaviour.
 - GIFs loop until something new is sent.
@@ -21,6 +28,7 @@ A Walltaker desktop client that keeps your images/videos in view, it can pop the
 
 **Live updates**
 - Connects to Walltaker over WebSocket, so new images show up instantly without polling. It reconnects on its own if the connection drops.
+- WebSocket connections verify certificates using the system trust store through Truststore (Python 3.10+). The server must renew an expired server certificate.
 - Prefer a different server? Pick *Custom API…* for HTTP polling or *Custom WebSocket…* for live updates, then enter its host.
 - You get a notification sound when something new arrives, with its own volume slider.
 - Shows who set your wallpaper: their name, whether they're online, whether they're your friend, and how many links they've set. It also has clickable links to their profile and to the original image.
@@ -42,6 +50,6 @@ A Walltaker desktop client that keeps your images/videos in view, it can pop the
 **Under the hood**
 - Lower memory use. Very large images are shrunk on load, and old images are released straight away.
 - Settings are saved automatically as you change them.
-- Run several links at once by putting a copy of the exe in separate folders. Each keeps its own settings.
+- Run several links at once with profiles (see above). You no longer need separate copies of the exe.
 
 ![alt text](https://github.com/FerretPaws/WalltakerPopOutViewer/blob/main/readmeresources/FloatingProperties.gif)

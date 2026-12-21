@@ -28,6 +28,16 @@ GIF_EXTENSIONS = ('.gif',)
 VIDEO_EXTENSIONS = ('.mp4', '.webm', '.mov', '.m4v')
 
 
+_mixer_lock = threading.Lock()
+
+
+def ensure_mixer():
+    """Initializes pygame's mixer once; safe to call from several players and threads at the same time."""
+    with _mixer_lock:
+        if not pygame.mixer.get_init():
+            pygame.mixer.init()
+
+
 def media_kind(url):
     path = urlparse(url).path.lower()
     if path.endswith(GIF_EXTENSIONS):
@@ -42,13 +52,15 @@ class MediaCache:
         self.folder = None
         self.pending = []
         self.counter = itertools.count(1)
+        self._lock = threading.Lock()
         atexit.register(self.cleanup)
 
     def download(self, url, backup_url, headers):
-        if self.folder is None:
-            self.folder = tempfile.mkdtemp(prefix="WalltakerPopOutViewer_")
         extension = os.path.splitext(urlparse(url).path)[1].lower() or ".bin"
-        path = os.path.join(self.folder, f"media_{next(self.counter)}{extension}")
+        with self._lock:
+            if self.folder is None:
+                self.folder = tempfile.mkdtemp(prefix="WalltakerPopOutViewer_")
+            path = os.path.join(self.folder, f"media_{next(self.counter)}{extension}")
 
         response = requests.get(url, headers=headers, timeout=30, stream=True)
         if response.status_code != 200 and backup_url:
@@ -117,6 +129,14 @@ class VideoPlayer(QtCore.QObject):
     @property
     def is_active(self):
         return self._path is not None
+
+    @property
+    def state(self):
+        if self._path is None:
+            return "stopped"
+        if self._ended:
+            return "ended"
+        return "paused" if self._paused else "playing"
 
     def load(self, path, autoplay, muted):
         self.stop()
@@ -209,8 +229,7 @@ class VideoPlayer(QtCore.QObject):
         if pygame is None:
             return None
         try:
-            if not pygame.mixer.get_init():
-                pygame.mixer.init()
+            ensure_mixer()
             frequency, _, channels = pygame.mixer.get_init()
             with av.open(path) as container:
                 if not container.streams.audio:

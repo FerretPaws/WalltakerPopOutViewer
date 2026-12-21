@@ -2,7 +2,7 @@ THEMES = {
     "Dark": {
         "window": "#303030", "panel": "#3a3a3a", "viewport": "#1d1d1d",
         "field": "#1f1f1f", "button": "#4a4a4a", "button_hover": "#585858",
-        "border": "#1a1a1a", "text": "#e6e6e6", "muted": "#9a9a9a",
+        "border": "#1a1a1a", "text": "#e6e6e6", "muted": "#b0b0b0",
         "accent": "#4772b3", "accent_hover": "#5a86c8", "link": "#8fb4ee",
         "ok": "#3d8f52", "error": "#a63a3a",
     },
@@ -25,7 +25,7 @@ THEMES = {
 
 def build_stylesheet(t):
     return f"""
-    * {{ font-family: "Segoe UI", "Inter", "Helvetica Neue", sans-serif; font-size: 10pt; }}
+    * {{ font-family: "Segoe UI", "Inter", "Helvetica Neue", sans-serif; font-size: 10pt; font-weight: 500; }}
     QMainWindow, QDockWidget, QStatusBar {{ background: {t['window']}; color: {t['text']}; }}
     QWidget {{ color: {t['text']}; }}
     QWidget#panelBody, QScrollArea, QScrollArea > QWidget > QWidget {{ background: {t['window']}; }}
@@ -40,6 +40,10 @@ def build_stylesheet(t):
     QToolButton:hover {{ background: {t['button_hover']}; }}
     QToolButton:checked {{ background: {t['accent']}; color: #fff; }}
     QToolButton:disabled {{ color: {t['muted']}; }}
+    QTabBar::tab {{ background: {t['panel']}; border: 1px solid {t['border']}; border-bottom: none; border-top-left-radius: 4px;
+        border-top-right-radius: 4px; padding: 6px 14px; margin-right: 2px; max-width: 220px; }}
+    QTabBar::tab:hover:!selected {{ background: {t['button_hover']}; }}
+    QTabBar::tab:selected {{ background: {t['accent']}; border-color: {t['accent']}; color: #fff; }}
     QToolButton#sectionHeader {{ background: {t['panel']}; border: 1px solid {t['border']}; border-radius: 4px;
         padding: 6px 8px; text-align: left; font-weight: 600; }}
     QToolButton#sectionHeader:hover {{ background: {t['button_hover']}; }}
